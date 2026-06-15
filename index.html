@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>PitchLab — Intonation for English Learners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;1,400;1,600&family=Inter:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  html, body { height: 100%; background: #F7F5F2; font-family: 'Inter', sans-serif; }
+
+  :root {
+    --bg: #F7F5F2;
+    --surface: #ffffff;
+    --canvas-bg: #0A1628;
+    --navy: #0A1628;
+    --navy-mid: #1A2E4A;
+    --user: #FF6B6B;
+    --ref: #4ECDC4;
+    --text: #1C2333;
+    --muted: #6B7280;
+    --border: #E5E1DA;
+    --ok: #10B981;
+    --warn: #F59E0B;
+    --danger: #EF4444;
+  }
+
+  #app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100vh;
+    background: var(--bg);
+    padding-bottom: 84px;
+    position: relative;
+  }
+
+  /* Header */
+  .header {
+    background: var(--navy);
+    padding: 18px 20px 16px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .logo-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 4px;
+  }
+  .logo-text {
+    font-family: 'Fraunces', serif;
+    color: #fff;
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .logo-sub {
+    color: rgba(255,255,255,0.38);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .badge {
+    background: rgba(255,255,255,0.09);
+    border-radius: 99px;
+    padding: 5px 13px;
+    color: rgba(255,255,255,0.55);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+
+  /* Tabs content */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 15px 17px;
+    margin: 14px 16px 0;
+  }
+  .card-label {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 9px;
+  }
+  .phrase {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: 20px;
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  /* Canvas */
+  .canvas-wrap {
+    margin: 12px 16px 0;
+    border-radius: 18px;
+    overflow: hidden;
+    position: relative;
+    background: var(--canvas-bg);
+    height: 210px;
+  }
+  #pitch-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .canvas-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .canvas-empty p {
+    color: rgba(255,255,255,0.2);
+    font-size: 12px;
+  }
+  .rec-indicator {
+    position: absolute;
+    top: 12px; right: 14px;
+    display: none;
+    align-items: center;
+    gap: 7px;
+  }
+  .rec-indicator.visible { display: flex; }
+  .rec-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--danger);
+    animation: pulse 1s infinite;
+  }
+  .rec-label {
+    color: rgba(255,255,255,0.5);
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+  }
+  .canvas-legend {
+    position: absolute;
+    bottom: 10px; right: 12px;
+    background: rgba(0,0,0,0.55);
+    border-radius: 8px;
+    padding: 6px 10px;
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .canvas-legend.visible { display: flex; }
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .legend-line {
+    width: 16px; height: 2.5px;
+    border-radius: 2px;
+  }
+  .legend-text {
+    font-size: 9px;
+    color: rgba(255,255,255,0.45);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Stats */
+  .stats-row {
+    display: flex;
+    gap: 8px;
+    margin: 10px 16px 0;
+  }
+  .stat-card {
+    flex: 1;
+    background: var(--surface);
+    border-radius: 13px;
+    padding: 11px 8px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.02em;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-top: 4px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 20px 0 0;
+  }
+  .icon-btn {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    transition: opacity 0.2s;
+  }
+  .icon-btn:disabled { opacity: 0.28; cursor: default; }
+  .rec-btn {
+    width: 68px; height: 68px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    font-size: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--user);
+    box-shadow: 0 6px 22px rgba(255,107,107,0.42);
+    transition: all 0.25s;
+  }
+  .rec-btn.recording {
+    background: var(--danger);
+    box-shadow: 0 0 0 8px rgba(239,68,68,0.14), 0 6px 22px rgba(239,68,68,0.45);
+  }
+
+  /* Toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: calc(100% - 32px);
+    margin: 16px 16px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 13px 15px;
+    cursor: pointer;
+  }
+  .toggle-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+  .toggle-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--ref);
+  }
+  .toggle-label {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .toggle-switch {
+    width: 42px; height: 24px;
+    border-radius: 12px;
+    background: var(--border);
+    position: relative;
+    transition: background 0.22s;
+    flex-shrink: 0;
+  }
+  .toggle-switch.on { background: var(--navy-mid); }
+  .toggle-knob {
+    position: absolute;
+    top: 4px; left: 4px;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    transition: left 0.22s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+  }
+  .toggle-switch.on .toggle-knob { left: 21px; }
+
+  /* Compare tab */
+  .compare-canvas-wrap {
+    border-radius: 18px;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    height: 220px;
+    position: relative;
+    margin-bottom: 12px;
+  }
+  #compare-canvas { width: 100%; height: 100%; display: block; }
+  .compare-legend {
+    position: absolute;
+    bottom: 10px; right: 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .compare-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0,0,0,0.55);
+    padding: 4px 9px;
+    border-radius: 7px;
+  }
+  .compare-legend-line {
+    width: 14px; height: 2.5px;
+    border-radius: 2px;
+  }
+  .compare-legend-text {
+    font-size: 9px;
+    color: rgba(255,255,255,0.5);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Score card */
+  .score-card {
+    background: var(--surface);
+    border-radius: 16px;
+    padding: 16px 18px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 10px;
+  }
+  .score-title { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+  .score-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* Metric bars */
+  .metric-card {
+    background: var(--surface);
+    border-radius: 13px;
+    padding: 11px 15px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .metric-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+  .metric-name { font-size: 13px; color: var(--text); font-weight: 500; }
+  .metric-val { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .bar-track {
+    height: 5px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 1.1s ease;
+  }
+
+  /* History */
+  .history-item {
+    background: var(--surface);
+    border-radius: 15px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .history-phrase {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.4;
+    margin-bottom: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .history-when { font-size: 11px; color: var(--muted); }
+  .history-arrow { color: var(--muted); font-size: 18px; opacity: 0.4; line-height: 1; }
+
+  /* Guide */
+  .guide-hero {
+    background: var(--navy-mid);
+    border-radius: 18px;
+    padding: 20px 18px;
+    margin-bottom: 14px;
+  }
+  .guide-title {
+    font-family: 'Fraunces', serif;
+    color: #fff;
+    font-size: 20px;
+    margin-bottom: 10px;
+    line-height: 1.3;
+  }
+  .guide-desc { color: rgba(255,255,255,0.55); font-size: 13px; line-height: 1.7; }
+  .guide-step {
+    background: var(--surface);
+    border-radius: 15px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    display: flex;
+    gap: 14px;
+    margin-bottom: 10px;
+  }
+  .step-num {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--navy-mid);
+  }
+  .step-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+  .step-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* Bottom nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 99;
+  }
+  .nav-btn {
+    flex: 1;
+    padding: 10px 0 14px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .nav-icon { font-size: 19px; line-height: 1; }
+  .nav-label {
+    font-size: 10px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  .nav-btn.active .nav-label { font-weight: 600; color: var(--navy-mid); }
+  .nav-dot {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--navy-mid);
+    display: none;
+  }
+  .nav-btn.active .nav-dot { display: block; }
+
+  /* Section padding */
+  .tab-pad { padding: 0 0 20px; }
+  .tab-pad-h { padding: 14px 16px 20px; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="logo-row">
+        <svg width="24" height="18" viewBox="0 0 24 18" fill="none">
+          <path d="M1 14 Q6 2 11 14 Q16 26 21 14" stroke="#4ECDC4" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+        </svg>
+        <span class="logo-text">PitchLab</span>
+      </div>
+      <p class="logo-sub">Intonation for English Learners</p>
+    </div>
+    <span class="badge">B2 – C1</span>
+  </div>
+
+  <!-- Analyze Tab -->
+  <div id="tab-analyze" class="tab-content active tab-pad">
+    <div class="card">
+      <p class="card-label">Practice phrase</p>
+      <p class="phrase">"What time does the library close?"</p>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="pitch-canvas"></canvas>
+      <div class="canvas-empty" id="canvas-empty">
+        <svg width="52" height="30" viewBox="0 0 52 30" fill="none">
+          <path d="M2 24 Q11 4 20 24 Q29 44 38 24 Q43 8 50 18" stroke="rgba(255,255,255,0.1)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+        </svg>
+        <p>Tap record to visualise your pitch</p>
+      </div>
+      <div class="rec-indicator" id="rec-indicator">
+        <div class="rec-dot"></div>
+        <span class="rec-label">Recording…</span>
+      </div>
+      <div class="canvas-legend" id="canvas-legend">
+        <div class="legend-row">
+          <div class="legend-line" style="background:#FF6B6B"></div>
+          <span class="legend-text">Your voice</span>
+        </div>
+        <div class="legend-row">
+          <div class="legend-line" style="background:#4ECDC4"></div>
+          <span class="legend-text">Reference</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-value" id="stat-dur">–</div>
+        <div class="stat-label">Duration</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-f0">–</div>
+        <div class="stat-label">Mean F0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="stat-score">–</div>
+        <div class="stat-label">Score</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="icon-btn" id="btn-rewind" disabled>⏮</button>
+      <button class="rec-btn" id="btn-rec">🎙</button>
+      <button class="icon-btn" id="btn-play" disabled>▶</button>
+      <button class="icon-btn" id="btn-fwd" disabled>⏭</button>
+    </div>
+
+    <div class="toggle-row" id="ref-toggle">
+      <div class="toggle-left">
+        <div class="toggle-dot"></div>
+        <span class="toggle-label">Show reference curve</span>
+      </div>
+      <div class="toggle-switch" id="toggle-switch">
+        <div class="toggle-knob"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compare Tab -->
+  <div id="tab-compare" class="tab-content tab-pad-h">
+    <div class="card" style="margin: 0 0 12px;">
+      <p class="card-label">Comparing</p>
+      <p class="phrase" style="font-size:19px">"What time does the library close?"</p>
+    </div>
+
+    <div class="compare-canvas-wrap">
+      <canvas id="compare-canvas"></canvas>
+      <div class="compare-legend">
+        <div class="compare-legend-item">
+          <div class="compare-legend-line" style="background:#FF6B6B"></div>
+          <span class="compare-legend-text">Your voice</span>
+        </div>
+        <div class="compare-legend-item">
+          <div class="compare-legend-line" style="background:#4ECDC4"></div>
+          <span class="compare-legend-text">Reference</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="score-card">
+      <svg width="72" height="72" id="score-ring-compare"></svg>
+      <div>
+        <p class="score-title">Good match</p>
+        <p class="score-desc">Your fall pattern aligns well. Try to peak a bit higher on <em style="font-family:'Fraunces',serif">"library"</em> — that's where the nuclear stress sits.</p>
+      </div>
+    </div>
+
+    <div id="metrics"></div>
+  </div>
+
+  <!-- History Tab -->
+  <div id="tab-history" class="tab-content tab-pad-h">
+    <p style="font-size:11px;color:var(--muted);letter-spacing:0.05em;margin-bottom:12px">Recent sessions</p>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- Guide Tab -->
+  <div id="tab-guide" class="tab-content tab-pad-h">
+    <div class="guide-hero">
+      <svg width="28" height="20" viewBox="0 0 28 20" fill="none" style="margin-bottom:12px">
+        <path d="M2 16 Q8 2 14 16 Q20 30 26 16" stroke="#4ECDC4" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+      </svg>
+      <p class="guide-title">How to use PitchLab</p>
+      <p class="guide-desc">Practise English intonation by comparing your pitch curve with a native speaker reference. Focus on the shape of the curve, not the exact Hz values.</p>
+    </div>
+    <div id="guide-steps"></div>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="analyze">
+      <span class="nav-icon">🎙️</span>
+      <span class="nav-label">Analyze</span>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-tab="compare">
+      <span class="nav-icon">↔</span>
+      <span class="nav-label">Compare</span>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-tab="history">
+      <span class="nav-icon">📋</span>
+      <span class="nav-label">History</span>
+      <div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-tab="guide">
+      <span class="nav-icon">📖</span>
+      <span class="nav-label">Guide</span>
+      <div class="nav-dot"></div>
+    </button>
+  </nav>
+
+</div>
+
+<script>
+/* ── Pitch data ──────────────────────────────────────────────── */
+function makePitch(base, seed) {
+  return Array.from({ length: 70 }, (_, i) => {
+    if (i < 4 || i > 65) return null;
+    const t = (i - 4) / 61;
+    let hz = base;
+    if (t < 0.13)       hz = base * (0.86 + t * 1.6);
+    else if (t < 0.38)  hz = base * (1.07 + (0.38 - t) * 0.45);
+    else if (t < 0.72)  hz = base * (1.22 - (t - 0.38) * 1.55);
+    else                hz = base * (0.69 - (t - 0.72) * 0.45);
+    return Math.max(92, Math.min(365, hz + Math.sin(i * 1.1 + seed) * 6 + Math.sin(i * 0.3 + seed * 2) * 4));
+  });
+}
+const USER_PITCH = makePitch(192, 0);
+const REF_PITCH  = makePitch(212, 2.1);
+
+/* ── Canvas renderer ─────────────────────────────────────────── */
+function paintCanvas(canvas, opts) {
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width  = rect.width  * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height, L = 36;
+
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0D1E35'); g.addColorStop(1, '#081220');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  const MIN = 82, MAX = 390;
+  const hz2y = hz => H * 0.05 + H * 0.90 * (1 - (Math.log(hz) - Math.log(MIN)) / (Math.log(MAX) - Math.log(MIN)));
+
+  const LEVELS = [
+    { l:'H%', hz:345, a:0.09 }, { l:'MH', hz:265, a:0.06 },
+    { l:'M',  hz:202, a:0.09 }, { l:'ML', hz:152, a:0.06 },
+    { l:'L%', hz:108, a:0.09 },
+  ];
+  ctx.font = "500 9px 'DM Mono', monospace";
+  LEVELS.forEach(({ l, hz, a }) => {
+    const y = hz2y(hz);
+    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 1; ctx.setLineDash([2,8]);
+    ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - 6, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(255,255,255,${a * 2.2})`; ctx.fillText(l, 3, y + 3.5);
+  });
+
+  function curve(data, color, glow, lw) {
+    if (!data) return;
+    const step = (W - L - 6) / (data.length - 1);
+    ctx.save(); ctx.shadowBlur = 16; ctx.shadowColor = glow;
+    ctx.strokeStyle = color; ctx.lineWidth = lw || 2.5;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    let pen = false; ctx.beginPath();
+    data.forEach((hz, i) => {
+      if (!hz) { if (pen) ctx.stroke(); pen = false; ctx.beginPath(); return; }
+      const x = L + i * step, y = hz2y(hz);
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+    });
+    if (pen) ctx.stroke(); ctx.restore();
+  }
+
+  if (opts.ref)  curve(opts.ref,  '#4ECDC4', '#4ECDC466', 2);
+  if (opts.user) curve(opts.user, '#FF6B6B', '#FF6B6B66', 2.5);
+
+  if (opts.head >= 0) {
+    const x = L + opts.head * (W - L - 6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+}
+
+/* ── Score ring SVG ──────────────────────────────────────────── */
+function drawRing(el, score, size) {
+  size = size || 64;
+  const r = size/2 - 5, c = size/2;
+  const circ = 2 * Math.PI * r, fill = (score / 100) * circ;
+  const color = score >= 85 ? '#10B981' : score >= 65 ? '#F59E0B' : '#EF4444';
+  el.setAttribute('viewBox', `0 0 ${size} ${size}`);
+  el.setAttribute('width', size); el.setAttribute('height', size);
+  el.innerHTML = `
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="#E5E1DA" stroke-width="3.5"/>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color}" stroke-width="3.5"
+      stroke-dasharray="${fill} ${circ - fill}" stroke-linecap="round"
+      transform="rotate(-90 ${c} ${c})"/>
+    <text x="${c}" y="${c}" text-anchor="middle" dominant-baseline="middle"
+      fill="${color}" font-size="${size * 0.22}" font-weight="600"
+      font-family="Inter, sans-serif">${score}</text>`;
+}
+
+/* ── State ───────────────────────────────────────────────────── */
+let recState = 'idle'; // idle | rec | done
+let playing = false;
+let showRef = false;
+let playhead = -1;
+let playTimer = null, recTimer = null;
+
+const analyzeCanvas  = document.getElementById('pitch-canvas');
+const compareCanvas  = document.getElementById('compare-canvas');
+const canvasEmpty    = document.getElementById('canvas-empty');
+const recIndicator   = document.getElementById('rec-indicator');
+const canvasLegend   = document.getElementById('canvas-legend');
+const btnRec         = document.getElementById('btn-rec');
+const btnPlay        = document.getElementById('btn-play');
+const btnRewind      = document.getElementById('btn-rewind');
+const btnFwd         = document.getElementById('btn-fwd');
+const toggleSwitch   = document.getElementById('toggle-switch');
+const statDur        = document.getElementById('stat-dur');
+const statF0         = document.getElementById('stat-f0');
+const statScore      = document.getElementById('stat-score');
+
+function repaintAnalyze() {
+  paintCanvas(analyzeCanvas, {
+    user: recState === 'done' ? USER_PITCH : null,
+    ref:  showRef ? REF_PITCH : null,
+    head: playhead,
+  });
+}
+
+function updateUI() {
+  const done = recState === 'done';
+  canvasEmpty.style.display    = recState === 'idle' ? 'flex' : 'none';
+  recIndicator.classList.toggle('visible', recState === 'rec');
+  canvasLegend.classList.toggle('visible', done && showRef);
+  btnRec.textContent = recState === 'rec' ? '⏹' : recState === 'done' ? '🔄' : '🎙';
+  btnRec.classList.toggle('recording', recState === 'rec');
+  btnPlay.disabled   = !done;
+  btnRewind.disabled = !done;
+  btnFwd.disabled    = !done;
+  statDur.textContent   = done ? '3.4 s'  : '–';
+  statF0.textContent    = done ? '198 Hz' : '–';
+  statScore.textContent = done ? '87'     : '–';
+  btnPlay.textContent   = playing ? '⏸' : '▶';
+  repaintAnalyze();
+}
+
+/* ── Record ──────────────────────────────────────────────────── */
+btnRec.addEventListener('click', () => {
+  clearInterval(playTimer); playing = false; playhead = -1;
+  if (recState !== 'rec') {
+    recState = 'rec';
+    recTimer = setTimeout(() => { recState = 'done'; updateUI(); }, 3200);
+  } else {
+    clearTimeout(recTimer); recState = 'idle';
+  }
+  updateUI();
+});
+
+/* ── Play ────────────────────────────────────────────────────── */
+btnPlay.addEventListener('click', () => {
+  if (recState !== 'done') return;
+  if (playing) {
+    clearInterval(playTimer); playing = false; playhead = -1; updateUI(); return;
+  }
+  playing = true; playhead = 0; let t = 0;
+  playTimer = setInterval(() => {
+    t += 0.018; playhead = t; repaintAnalyze();
+    btnPlay.textContent = '⏸';
+    if (t >= 1) { clearInterval(playTimer); playing = false; playhead = -1; updateUI(); }
+  }, 40);
+});
+
+/* ── Reference toggle ────────────────────────────────────────── */
+document.getElementById('ref-toggle').addEventListener('click', () => {
+  showRef = !showRef;
+  toggleSwitch.classList.toggle('on', showRef);
+  updateUI();
+});
+
+/* ── Tab navigation ──────────────────────────────────────────── */
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    btn.classList.add('active');
+    if (tab === 'compare') setTimeout(paintCompare, 50);
+  });
+});
+
+/* ── Compare canvas ──────────────────────────────────────────── */
+function paintCompare() {
+  paintCanvas(compareCanvas, { user: USER_PITCH, ref: REF_PITCH, head: -1 });
+}
+
+/* ── History ─────────────────────────────────────────────────── */
+const HISTORY = [
+  { text: "What time does the library close?",    score: 91, when: "Today, 3:42 PM" },
+  { text: "Could you speak a bit more slowly?",   score: 73, when: "Today, 3:35 PM" },
+  { text: "I'd like a table for two, please.",    score: 87, when: "Yesterday" },
+  { text: "I'm afraid I don't quite understand.", score: 65, when: "Yesterday" },
+  { text: "Would you mind repeating that?",       score: 79, when: "Mon 9 Jun" },
+];
+
+const histList = document.getElementById('history-list');
+HISTORY.forEach((h, idx) => {
+  const div = document.createElement('div');
+  div.className = 'history-item';
+  div.innerHTML = `
+    <svg width="52" height="52" id="ring-h${idx}"></svg>
+    <div style="flex:1;min-width:0">
+      <p class="history-phrase">"${h.text}"</p>
+      <p class="history-when">${h.when}</p>
+    </div>
+    <span class="history-arrow">›</span>`;
+  histList.appendChild(div);
+  drawRing(document.getElementById('ring-h' + idx), h.score, 52);
+});
+
+/* ── Compare score ring ──────────────────────────────────────── */
+drawRing(document.getElementById('score-ring-compare'), 87, 72);
+
+/* ── Metrics ─────────────────────────────────────────────────── */
+const METRICS = [
+  { label: 'Peak timing', v: 82 },
+  { label: 'Fall pattern', v: 91 },
+  { label: 'Onset', v: 74 },
+  { label: 'Tail', v: 88 },
+];
+const metricsEl = document.getElementById('metrics');
+METRICS.forEach(({ label, v }) => {
+  const color = v >= 85 ? '#10B981' : v >= 65 ? '#F59E0B' : '#EF4444';
+  const d = document.createElement('div');
+  d.className = 'metric-card';
+  d.innerHTML = `
+    <div class="metric-header">
+      <span class="metric-name">${label}</span>
+      <span class="metric-val">${v}%</span>
+    </div>
+    <div class="bar-track">
+      <div class="bar-fill" style="width:${v}%;background:${color}"></div>
+    </div>`;
+  metricsEl.appendChild(d);
+});
+
+/* ── Guide steps ─────────────────────────────────────────────── */
+const STEPS = [
+  { n:'1', t:'Choose a phrase',        d:'Select the sentence you want to practise in the Analyze tab.' },
+  { n:'2', t:'Record yourself',        d:'Tap the microphone and read the phrase aloud naturally, at a conversational pace.' },
+  { n:'3', t:'Enable the reference',   d:'Toggle on the reference curve to see a native speaker\'s pitch overlaid on yours.' },
+  { n:'4', t:'Read the levels',        d:'H% = high · M = mid · L% = low. These are phonological pitch targets, not musical notes.' },
+];
+const guideEl = document.getElementById('guide-steps');
+STEPS.forEach(({ n, t, d }) => {
+  const div = document.createElement('div');
+  div.className = 'guide-step';
+  div.innerHTML = `<div class="step-num">${n}</div><div><p class="step-title">${t}</p><p class="step-desc">${d}</p></div>`;
+  guideEl.appendChild(div);
+});
+
+/* ── Resize handler ──────────────────────────────────────────── */
+const ro = new ResizeObserver(() => {
+  repaintAnalyze();
+  if (document.getElementById('tab-compare').classList.contains('active')) paintCompare();
+});
+ro.observe(analyzeCanvas);
+ro.observe(compareCanvas);
+
+/* ── Init ────────────────────────────────────────────────────── */
+updateUI();
+</script>
+</body>
+</html>
